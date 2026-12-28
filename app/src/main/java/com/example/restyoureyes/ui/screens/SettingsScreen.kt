@@ -66,8 +66,12 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.example.restyoureyes.R
+import com.example.restyoureyes.data.update.GitHubUpdateChecker
+import com.example.restyoureyes.data.update.UpdateCheckResult
+import com.example.restyoureyes.data.update.UpdateInfo
 import com.example.restyoureyes.service.EyeRestService
 import com.example.restyoureyes.ui.MainViewModel
+import com.example.restyoureyes.ui.components.UpdateAvailableDialog
 import com.example.restyoureyes.ui.theme.StatusActiveGreen
 import com.example.restyoureyes.ui.theme.StatusInactiveGray
 import kotlinx.coroutines.launch
@@ -720,6 +724,87 @@ fun SettingsScreen(viewModel: MainViewModel) {
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold
                     )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            val installedVersion = remember { GitHubUpdateChecker.getInstalledVersionName(context) ?: "?" }
+            var isCheckingUpdate by remember { mutableStateOf(false) }
+            var updateStatusMessage by remember { mutableStateOf<String?>(null) }
+            var availableUpdate by remember { mutableStateOf<UpdateInfo?>(null) }
+
+            availableUpdate?.let { info ->
+                UpdateAvailableDialog(
+                    info = info,
+                    onDismissLater = {
+                        GitHubUpdateChecker.dismissVersion(context, info.latestVersion)
+                        availableUpdate = null
+                    },
+                    onDownloaded = { availableUpdate = null }
+                )
+            }
+
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = stringResource(R.string.update_card_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = stringResource(R.string.update_current_version, installedVersion),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = updateStatusMessage ?: stringResource(R.string.update_privacy_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    OutlinedButton(
+                        enabled = !isCheckingUpdate,
+                        onClick = {
+                            scope.launch {
+                                isCheckingUpdate = true
+                                updateStatusMessage = null
+                                when (
+                                    val result = GitHubUpdateChecker.checkForUpdate(
+                                        context = context,
+                                        owner = "AnaCataVC",
+                                        repo = "rest-your-eyes",
+                                        force = true
+                                    )
+                                ) {
+                                    is UpdateCheckResult.Available -> availableUpdate = result.info
+                                    is UpdateCheckResult.UpToDate -> {
+                                        updateStatusMessage = context.getString(R.string.update_up_to_date)
+                                    }
+                                    is UpdateCheckResult.Error -> {
+                                        updateStatusMessage = context.getString(R.string.update_check_failed)
+                                    }
+                                    is UpdateCheckResult.SkippedCooldown -> Unit
+                                }
+                                isCheckingUpdate = false
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = if (isCheckingUpdate) {
+                                stringResource(R.string.update_checking)
+                            } else {
+                                stringResource(R.string.update_check_button)
+                            }
+                        )
+                    }
                 }
             }
         }

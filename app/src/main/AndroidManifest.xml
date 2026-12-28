@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Permission for checking public GitHub Releases only -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <!-- Permissions for Overlay, Foreground Service and Notifications -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
